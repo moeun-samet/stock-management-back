@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StockManagement.Api.Catalog.Entity;
+using StockManagement.Api.Closing.Entity;
 using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Inventory.Entity;
 using StockManagement.Api.Notifications.Entity;
@@ -43,6 +44,10 @@ public class AppDbContext : DbContext
 
     // Notifications
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    // Month-End Closing
+    public DbSet<InventoryPeriod> InventoryPeriods => Set<InventoryPeriod>();
+    public DbSet<MonthlyStockSnapshot> MonthlyStockSnapshots => Set<MonthlyStockSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -197,6 +202,39 @@ public class AppDbContext : DbContext
             e.ToTable("notifications");
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.IsRead);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        // Month-End Closing
+        modelBuilder.Entity<InventoryPeriod>(e =>
+        {
+            e.ToTable("inventory_periods");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.BranchId, x.Year, x.Month }).IsUnique();
+            e.Property(x => x.TotalOpeningValue).HasPrecision(18, 2);
+            e.Property(x => x.TotalClosingValue).HasPrecision(18, 2);
+            e.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        modelBuilder.Entity<MonthlyStockSnapshot>(e =>
+        {
+            e.ToTable("monthly_stock_snapshots");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.InventoryPeriodId, x.ProductId }).IsUnique();
+            e.Property(x => x.OpeningQty).HasPrecision(18, 4);
+            e.Property(x => x.TotalInQty).HasPrecision(18, 4);
+            e.Property(x => x.TotalOutQty).HasPrecision(18, 4);
+            e.Property(x => x.TotalAdjustQty).HasPrecision(18, 4);
+            e.Property(x => x.TotalTransferInQty).HasPrecision(18, 4);
+            e.Property(x => x.TotalTransferOutQty).HasPrecision(18, 4);
+            e.Property(x => x.ClosingQty).HasPrecision(18, 4);
+            e.Property(x => x.UnitCost).HasPrecision(18, 2);
+            e.Property(x => x.OpeningValue).HasPrecision(18, 2);
+            e.Property(x => x.ClosingValue).HasPrecision(18, 2);
+            e.HasOne(x => x.InventoryPeriod).WithMany(p => p.Snapshots).HasForeignKey(x => x.InventoryPeriodId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
     }

@@ -7,6 +7,8 @@ using StockManagement.Api.Branch.Repository;
 using StockManagement.Api.Branch.Service;
 using StockManagement.Api.Catalog.Repository;
 using StockManagement.Api.Catalog.Service;
+using StockManagement.Api.Closing.Repository;
+using StockManagement.Api.Closing.Service;
 using StockManagement.Api.Common.Middleware;
 using StockManagement.Api.Common.Storage;
 using StockManagement.Api.Config;
@@ -101,6 +103,9 @@ builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 
+builder.Services.AddScoped<IClosingRepository, ClosingRepository>();
+builder.Services.AddScoped<IClosingService, ClosingService>();
+
 builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 
@@ -136,6 +141,55 @@ using (var scope = app.Services.CreateScope())
         if (autoMigrate)
         {
             await db.Database.EnsureCreatedAsync();
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE TABLE IF NOT EXISTS inventory_periods (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "Year" integer NOT NULL,
+                    "Month" integer NOT NULL,
+                    "BranchId" uuid NOT NULL REFERENCES branches("Id") ON DELETE RESTRICT,
+                    "StartDateUtc" timestamp with time zone NOT NULL,
+                    "EndDateUtc" timestamp with time zone NOT NULL,
+                    "Status" integer NOT NULL,
+                    "TotalSkuCount" integer NOT NULL DEFAULT 0,
+                    "TotalOpeningValue" numeric(18,2) NOT NULL DEFAULT 0,
+                    "TotalClosingValue" numeric(18,2) NOT NULL DEFAULT 0,
+                    "ClosedByUserId" uuid NULL,
+                    "ClosedByName" text NULL,
+                    "ClosedAt" timestamp with time zone NULL,
+                    "ReopenedByUserId" uuid NULL,
+                    "ReopenedByName" text NULL,
+                    "ReopenedAt" timestamp with time zone NULL,
+                    "ReopenReason" text NULL,
+                    "Notes" text NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_inventory_periods_BranchId_Year_Month"
+                    ON inventory_periods ("BranchId", "Year", "Month");
+
+                CREATE TABLE IF NOT EXISTS monthly_stock_snapshots (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "InventoryPeriodId" uuid NOT NULL REFERENCES inventory_periods("Id") ON DELETE CASCADE,
+                    "BranchId" uuid NOT NULL REFERENCES branches("Id") ON DELETE RESTRICT,
+                    "ProductId" uuid NOT NULL REFERENCES products("Id") ON DELETE RESTRICT,
+                    "OpeningQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "TotalInQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "TotalOutQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "TotalAdjustQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "TotalTransferInQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "TotalTransferOutQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "ClosingQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "UnitCost" numeric(18,2) NOT NULL DEFAULT 0,
+                    "OpeningValue" numeric(18,2) NOT NULL DEFAULT 0,
+                    "ClosingValue" numeric(18,2) NOT NULL DEFAULT 0,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_monthly_stock_snapshots_InventoryPeriodId_ProductId"
+                    ON monthly_stock_snapshots ("InventoryPeriodId", "ProductId");
+                """);
         }
         if (seedData)
         {

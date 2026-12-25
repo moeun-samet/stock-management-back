@@ -1,3 +1,4 @@
+using StockManagement.Api.Closing.Service;
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Exceptions;
 using StockManagement.Api.Inventory.Dto;
@@ -12,11 +13,16 @@ public class InventoryService : IInventoryService
 {
     private readonly IInventoryRepository _repository;
     private readonly INotificationService _notifications;
+    private readonly IClosingService _closingService;
 
-    public InventoryService(IInventoryRepository repository, INotificationService notifications)
+    public InventoryService(
+        IInventoryRepository repository,
+        INotificationService notifications,
+        IClosingService closingService)
     {
         _repository = repository;
         _notifications = notifications;
+        _closingService = closingService;
     }
 
     public async Task<PagedResult<StockBalanceDto>> GetBalancesPagedAsync(StockBalanceQuery query, CancellationToken ct = default)
@@ -66,6 +72,8 @@ public class InventoryService : IInventoryService
 
         if (!await _repository.BranchExistsAsync(request.BranchId, ct))
             throw new NotFoundException($"Branch '{request.BranchId}' not found.");
+
+        await _closingService.EnsurePeriodIsOpenAsync(request.BranchId, DateTime.UtcNow, ct);
 
         if (!await _repository.ProductExistsAsync(request.ProductId, ct))
             throw new NotFoundException($"Product '{request.ProductId}' not found.");
@@ -146,6 +154,9 @@ public class InventoryService : IInventoryService
 
         if (!await _repository.BranchExistsAsync(request.ToBranchId, ct))
             throw new NotFoundException($"Destination branch '{request.ToBranchId}' not found.");
+
+        await _closingService.EnsurePeriodIsOpenAsync(request.FromBranchId, DateTime.UtcNow, ct);
+        await _closingService.EnsurePeriodIsOpenAsync(request.ToBranchId, DateTime.UtcNow, ct);
 
         if (!await _repository.ProductExistsAsync(request.ProductId, ct))
             throw new NotFoundException($"Product '{request.ProductId}' not found.");
