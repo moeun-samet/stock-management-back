@@ -59,6 +59,15 @@ public class PurchasingService : IPurchasingService
         var supplier = await _repository.GetSupplierByIdAsync(id, ct)
             ?? throw new NotFoundException($"Supplier '{id}' not found.");
 
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            var conflict = await _repository.GetSupplierByCodeAsync(request.Code, ct);
+            if (conflict is not null && conflict.Id != id)
+            {
+                throw new ConflictException($"Supplier with code '{request.Code.ToUpperInvariant()}' already exists.");
+            }
+        }
+
         supplier.ApplyUpdate(request);
         await _repository.SaveChangesAsync(ct);
         return supplier.ToDto();

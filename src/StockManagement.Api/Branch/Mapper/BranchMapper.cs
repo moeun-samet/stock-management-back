@@ -30,6 +30,10 @@ public static class BranchMapper
 
     public static void ApplyUpdate(this BranchEntity branch, UpdateBranchRequest request)
     {
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            branch.Code = request.Code.Trim().ToUpperInvariant();
+        }
         branch.Name = request.Name.Trim();
         branch.Address = request.Address?.Trim();
         branch.Phone = request.Phone?.Trim();

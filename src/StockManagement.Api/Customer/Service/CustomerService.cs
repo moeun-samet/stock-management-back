@@ -48,6 +48,15 @@ public class CustomerService : ICustomerService
         var customer = await _repository.GetByIdAsync(id, ct)
             ?? throw new NotFoundException($"Customer '{id}' not found.");
 
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            var conflict = await _repository.GetByCodeAsync(request.Code, ct);
+            if (conflict is not null && conflict.Id != id)
+            {
+                throw new ConflictException($"Customer with code '{request.Code.ToUpperInvariant()}' already exists.");
+            }
+        }
+
         customer.ApplyUpdate(request);
         await _repository.SaveChangesAsync(ct);
         return customer.ToDto();

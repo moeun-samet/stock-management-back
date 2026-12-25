@@ -135,6 +135,26 @@ public class CatalogService : ICatalogService
         return unit.ToDto();
     }
 
+    public async Task<UnitDto> UpdateUnitAsync(Guid id, CreateUnitRequest request, CancellationToken ct = default)
+    {
+        var unit = await _repository.GetUnitByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Unit '{id}' not found.");
+        unit.Name = request.Name.Trim();
+        unit.Abbreviation = request.Abbreviation.Trim().ToLowerInvariant();
+        unit.UpdatedAt = DateTime.UtcNow;
+        await _repository.SaveChangesAsync(ct);
+        return unit.ToDto();
+    }
+
+    public async Task DeleteUnitAsync(Guid id, CancellationToken ct = default)
+    {
+        var unit = await _repository.GetUnitByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Unit '{id}' not found.");
+        unit.IsDeleted = true;
+        unit.UpdatedAt = DateTime.UtcNow;
+        await _repository.SaveChangesAsync(ct);
+    }
+
     public async Task<PagedResult<ProductDto>> GetProductsPagedAsync(ProductQuery query, CancellationToken ct = default)
     {
         var result = await _repository.GetProductsPagedAsync(query, ct);
@@ -205,6 +225,17 @@ public class CatalogService : ICatalogService
     {
         var product = await _repository.GetProductByIdAsync(id, ct)
             ?? throw new NotFoundException($"Product '{id}' not found.");
+
+        if (!string.IsNullOrWhiteSpace(request.Sku))
+        {
+            var normalizedSku = request.Sku.Trim().ToUpperInvariant();
+            var conflict = await _repository.GetProductBySkuAsync(normalizedSku, ct);
+            if (conflict is not null && conflict.Id != id)
+            {
+                throw new ConflictException($"Product with SKU '{normalizedSku}' already exists.");
+            }
+            product.Sku = normalizedSku;
+        }
 
         _ = await _repository.GetCategoryByIdAsync(request.CategoryId, ct)
             ?? throw new BadRequestException($"Category '{request.CategoryId}' does not exist.");

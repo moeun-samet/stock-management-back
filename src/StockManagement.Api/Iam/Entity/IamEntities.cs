@@ -19,6 +19,7 @@ public class AppUser : BaseEntity
     public string? AvatarUrl { get; set; }
     public string? AvatarPublicId { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool HasCustomPermissions { get; set; }
 
     public Guid RoleId { get; set; }
     public Role Role { get; set; } = null!;
@@ -27,6 +28,7 @@ public class AppUser : BaseEntity
     public Branch.Entity.Branch? Branch { get; set; }
 
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
+    public ICollection<UserPermission> UserPermissions { get; set; } = new List<UserPermission>();
 }
 
 public class RefreshToken : BaseEntity

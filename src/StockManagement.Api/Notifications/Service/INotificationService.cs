@@ -10,5 +10,6 @@ public interface INotificationService
     Task<NotificationDto> CreateAsync(CreateNotificationRequest request, CancellationToken ct = default);
     Task<NotificationDto> MarkAsReadAsync(Guid id, CancellationToken ct = default);
     Task MarkAllAsReadAsync(CancellationToken ct = default);
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
     Task CreateLowStockAlertAsync(Guid branchId, Guid productId, decimal qtyOnHand, decimal reorderLevel, CancellationToken ct = default);
 }

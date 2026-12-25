@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using StockManagement.Api.Config;
 using StockManagement.Api.Iam.Entity;
+using StockManagement.Api.Iam.Mapper;
 
 namespace StockManagement.Api.Iam.Service;
 
@@ -50,6 +51,11 @@ public class JwtTokenService : IJwtTokenService
         if (user.BranchId.HasValue)
         {
             claims.Add(new Claim("branchId", user.BranchId.Value.ToString()));
+        }
+
+        foreach (var perm in user.ResolveEffectivePermissions())
+        {
+            claims.Add(new Claim("perm", perm));
         }
 
         var token = new JwtSecurityToken(

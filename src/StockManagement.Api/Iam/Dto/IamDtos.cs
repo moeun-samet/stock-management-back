@@ -18,11 +18,26 @@ public record UserDto(
     string? Phone,
     string? AvatarUrl,
     bool IsActive,
+    bool HasCustomPermissions,
     Guid RoleId,
     string RoleName,
     Guid? BranchId,
     string? BranchName,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    IReadOnlyList<string> Permissions);
+
+public record UserPermissionsDto(
+    Guid UserId,
+    string Username,
+    string RoleName,
+    bool HasCustomPermissions,
+    IReadOnlyList<string> Permissions);
+
+public class UpdateUserPermissionsRequest
+{
+    public bool UseRoleDefaults { get; set; }
+    public List<string> Permissions { get; set; } = new();
+}
 
 public class LoginRequest
 {
@@ -84,6 +99,15 @@ public class CreateUserRequest
 
 public class UpdateUserRequest
 {
+    [MinLength(3), MaxLength(50)]
+    public string? Username { get; set; }
+
+    [EmailAddress, MaxLength(150)]
+    public string? Email { get; set; }
+
+    [MinLength(6), MaxLength(100)]
+    public string? NewPassword { get; set; }
+
     [Required, MaxLength(120)]
     public string FullName { get; set; } = string.Empty;
 

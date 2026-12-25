@@ -2,14 +2,16 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Pagination;
+using StockManagement.Api.Common.Security;
 using StockManagement.Api.Iam.Dto;
+using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Iam.Service;
 
 namespace StockManagement.Api.Iam.Controller;
 
 [ApiController]
 [Route("api/v1/users")]
-[Authorize(Roles = "Admin,Manager")]
+[Authorize]
 public class UsersController : ControllerBase
 {
     private readonly IUserService _service;
@@ -20,6 +22,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet]
+    [RequirePermission(AppPermissions.UsersManage)]
     public async Task<ActionResult<ApiResponse<PagedResult<UserDto>>>> GetAll(
         [FromQuery] PaginationQuery query,
         [FromQuery] Guid? branchId,
@@ -30,13 +33,32 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet("roles")]
+    [RequirePermission(AppPermissions.UsersManage)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<RoleDto>>>> GetRoles(CancellationToken ct)
     {
         var roles = await _service.GetRolesAsync(ct);
         return Ok(ApiResponse<IReadOnlyList<RoleDto>>.Ok(roles));
     }
 
+    [HttpGet("permissions")]
+    public ActionResult<ApiResponse<IReadOnlyList<PermissionDefinitionDto>>> GetAllPermissions()
+        => Ok(ApiResponse<IReadOnlyList<PermissionDefinitionDto>>.Ok(AppPermissions.All));
+
+    [HttpGet("{id:guid}/permissions")]
+    [RequirePermission(AppPermissions.UsersManage)]
+    public async Task<ActionResult<ApiResponse<UserPermissionsDto>>> GetUserPermissions(Guid id, CancellationToken ct)
+        => Ok(ApiResponse<UserPermissionsDto>.Ok(await _service.GetUserPermissionsAsync(id, ct)));
+
+    [HttpPut("{id:guid}/permissions")]
+    [RequirePermission(AppPermissions.UsersManage)]
+    public async Task<ActionResult<ApiResponse<UserPermissionsDto>>> UpdateUserPermissions(
+        Guid id,
+        [FromBody] UpdateUserPermissionsRequest request,
+        CancellationToken ct)
+        => Ok(ApiResponse<UserPermissionsDto>.Ok(await _service.UpdateUserPermissionsAsync(id, request, ct), "Permissions updated successfully"));
+
     [HttpGet("{id:guid}")]
+    [RequirePermission(AppPermissions.UsersManage)]
     public async Task<ActionResult<ApiResponse<UserDto>>> GetById(Guid id, CancellationToken ct)
     {
         var user = await _service.GetByIdAsync(id, ct);
@@ -44,7 +66,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [RequirePermission(AppPermissions.UsersManage)]
     public async Task<ActionResult<ApiResponse<UserDto>>> Create([FromBody] CreateUserRequest request, CancellationToken ct)
     {
         var user = await _service.CreateAsync(request, ct);
@@ -52,7 +74,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin")]
+    [RequirePermission(AppPermissions.UsersManage)]
     public async Task<ActionResult<ApiResponse<UserDto>>> Update(Guid id, [FromBody] UpdateUserRequest request, CancellationToken ct)
     {
         var user = await _service.UpdateAsync(id, request, ct);
@@ -68,7 +90,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin")]
+    [RequirePermission(AppPermissions.UsersManage)]
     public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteAsync(id, ct);

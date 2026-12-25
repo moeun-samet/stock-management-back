@@ -60,6 +60,15 @@ public class NotificationService : INotificationService
         await _repository.SaveChangesAsync(ct);
     }
 
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var entity = await _repository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Notification '{id}' not found.");
+        entity.IsDeleted = true;
+        entity.UpdatedAt = DateTime.UtcNow;
+        await _repository.SaveChangesAsync(ct);
+    }
+
     public async Task CreateLowStockAlertAsync(Guid branchId, Guid productId, decimal qtyOnHand, decimal reorderLevel, CancellationToken ct = default)
     {
         var branchName = await _repository.GetBranchNameAsync(branchId, ct) ?? branchId.ToString();

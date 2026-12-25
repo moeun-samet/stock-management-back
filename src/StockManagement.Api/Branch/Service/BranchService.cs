@@ -58,6 +58,15 @@ public class BranchService : IBranchService
         var branch = await _repository.GetByIdAsync(id, ct)
             ?? throw new NotFoundException($"Branch '{id}' not found.");
 
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            var conflict = await _repository.GetByCodeAsync(request.Code, ct);
+            if (conflict is not null && conflict.Id != id)
+            {
+                throw new ConflictException($"Branch with code '{request.Code.ToUpperInvariant()}' already exists.");
+            }
+        }
+
         branch.ApplyUpdate(request);
         await _repository.SaveChangesAsync(ct);
         return branch.ToDto();

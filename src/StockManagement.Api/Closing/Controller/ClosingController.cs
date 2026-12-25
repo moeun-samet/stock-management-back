@@ -4,12 +4,15 @@ using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Closing.Dto;
 using StockManagement.Api.Closing.Service;
 using StockManagement.Api.Common;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 
 namespace StockManagement.Api.Closing.Controller;
 
 [ApiController]
 [Route("api/v1/closing/periods")]
 [Authorize]
+[RequirePermission(AppPermissions.ClosingManage)]
 public class ClosingController : ControllerBase
 {
     private readonly IClosingService _service;
@@ -40,7 +43,6 @@ public class ClosingController : ControllerBase
     }
 
     [HttpPost("close")]
-    [Authorize(Roles = "Admin,Manager")]
     public async Task<ActionResult<ApiResponse<InventoryPeriodDto>>> ClosePeriod(
         [FromBody] ClosePeriodRequest request,
         CancellationToken ct)
@@ -51,7 +53,6 @@ public class ClosingController : ControllerBase
     }
 
     [HttpPost("{id:guid}/reopen")]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ApiResponse<InventoryPeriodDto>>> ReopenPeriod(
         Guid id,
         [FromBody] ReopenPeriodRequest request,

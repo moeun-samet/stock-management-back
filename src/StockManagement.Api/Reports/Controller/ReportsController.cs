@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Common;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Reports.Dto;
 using StockManagement.Api.Reports.Service;
 
@@ -8,7 +10,8 @@ namespace StockManagement.Api.Reports.Controller;
 
 [ApiController]
 [Route("api/v1/reports")]
-[Authorize(Roles = "Admin,Manager")]
+[Authorize]
+[RequirePermission(AppPermissions.ReportsView)]
 public class ReportsController : ControllerBase
 {
     private readonly IReportService _service;

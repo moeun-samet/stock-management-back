@@ -24,6 +24,7 @@ public class UserRepository : IUserRepository
             .AsNoTracking()
             .Include(u => u.Role)
             .Include(u => u.Branch)
+            .Include(u => u.UserPermissions)
             .AsQueryable();
 
         if (branchId.HasValue)
@@ -54,6 +55,7 @@ public class UserRepository : IUserRepository
         => _db.Users
             .Include(u => u.Role)
             .Include(u => u.Branch)
+            .Include(u => u.UserPermissions)
             .FirstOrDefaultAsync(u => u.Id == id, ct);
 
     public Task<AppUser?> GetByUsernameOrEmailAsync(string usernameOrEmail, CancellationToken ct = default)
@@ -62,6 +64,7 @@ public class UserRepository : IUserRepository
         return _db.Users
             .Include(u => u.Role)
             .Include(u => u.Branch)
+            .Include(u => u.UserPermissions)
             .FirstOrDefaultAsync(u => u.Username.ToLower() == normalized || u.Email.ToLower() == normalized, ct);
     }
 
@@ -94,6 +97,8 @@ public class UserRepository : IUserRepository
             .ThenInclude(u => u.Role)
             .Include(rt => rt.User)
             .ThenInclude(u => u.Branch)
+            .Include(rt => rt.User)
+            .ThenInclude(u => u.UserPermissions)
             .FirstOrDefaultAsync(rt => rt.Token == token, ct);
 
     public Task SaveChangesAsync(CancellationToken ct = default)

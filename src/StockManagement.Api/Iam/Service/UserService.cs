@@ -1,7 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Exceptions;
 using StockManagement.Api.Common.Pagination;
 using StockManagement.Api.Common.Storage;
+using StockManagement.Api.Config;
 using StockManagement.Api.Iam.Dto;
 using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Iam.Mapper;
@@ -17,6 +19,8 @@ public interface IUserService
     Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken ct = default);
     Task<UserDto> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken ct = default);
     Task<UserDto> UploadAvatarAsync(Guid id, IFormFile file, CancellationToken ct = default);
+    Task<UserPermissionsDto> GetUserPermissionsAsync(Guid id, CancellationToken ct = default);
+    Task<UserPermissionsDto> UpdateUserPermissionsAsync(Guid id, UpdateUserPermissionsRequest request, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 }
 
@@ -24,11 +28,13 @@ public class UserService : IUserService
 {
     private readonly IUserRepository _repository;
     private readonly IImageStorageService _imageStorage;
+    private readonly AppDbContext _db;
 
-    public UserService(IUserRepository repository, IImageStorageService imageStorage)
+    public UserService(IUserRepository repository, IImageStorageService imageStorage, AppDbContext db)
     {
         _repository = repository;
         _imageStorage = imageStorage;
+        _db = db;
     }
 
     public async Task<PagedResult<UserDto>> GetPagedAsync(PaginationQuery query, Guid? branchId, CancellationToken ct = default)
@@ -91,6 +97,32 @@ public class UserService : IUserService
         var role = await _repository.GetRoleByNameAsync(request.RoleName, ct)
             ?? throw new BadRequestException($"Role '{request.RoleName}' does not exist.");
 
+        if (!string.IsNullOrWhiteSpace(request.Username))
+        {
+            var newUsername = request.Username.Trim();
+            var uNorm = newUsername.ToLowerInvariant();
+            if (await _db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id != id && u.Username.ToLower() == uNorm, ct))
+            {
+                throw new ConflictException($"Username '{newUsername}' is already taken.");
+            }
+            user.Username = newUsername;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Email))
+        {
+            var newEmail = request.Email.Trim().ToLowerInvariant();
+            if (await _db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id != id && u.Email.ToLower() == newEmail, ct))
+            {
+                throw new ConflictException($"Email '{newEmail}' is already taken.");
+            }
+            user.Email = newEmail;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.NewPassword))
+        {
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        }
+
         user.FullName = request.FullName.Trim();
         user.Phone = request.Phone?.Trim();
         user.RoleId = role.Id;
@@ -123,6 +155,67 @@ public class UserService : IUserService
         }
 
         return user.ToDto();
+    }
+
+    public async Task<UserPermissionsDto> GetUserPermissionsAsync(Guid id, CancellationToken ct = default)
+    {
+        var user = await _repository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"User '{id}' not found.");
+        return new UserPermissionsDto(
+            user.Id,
+            user.Username,
+            user.Role?.Name ?? string.Empty,
+            user.HasCustomPermissions,
+            user.ResolveEffectivePermissions());
+    }
+
+    public async Task<UserPermissionsDto> UpdateUserPermissionsAsync(Guid id, UpdateUserPermissionsRequest request, CancellationToken ct = default)
+    {
+        var user = await _repository.GetByIdAsync(id, ct)
+            ?? throw new NotFoundException($"User '{id}' not found.");
+
+        var existing = await _db.UserPermissions.IgnoreQueryFilters()
+            .Where(up => up.UserId == id)
+            .ToListAsync(ct);
+
+        if (existing.Count > 0)
+        {
+            _db.UserPermissions.RemoveRange(existing);
+        }
+
+        if (request.UseRoleDefaults)
+        {
+            user.HasCustomPermissions = false;
+        }
+        else
+        {
+            var validKeys = AppPermissions.All.Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var distinctKeys = request.Permissions
+                .Where(k => validKeys.Contains(k))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            user.HasCustomPermissions = true;
+            foreach (var key in distinctKeys)
+            {
+                await _db.UserPermissions.AddAsync(new UserPermission
+                {
+                    UserId = id,
+                    PermissionKey = key
+                }, ct);
+            }
+        }
+
+        user.UpdatedAt = DateTime.UtcNow;
+        await _repository.SaveChangesAsync(ct);
+
+        var loaded = await _repository.GetByIdAsync(id, ct) ?? user;
+        return new UserPermissionsDto(
+            loaded.Id,
+            loaded.Username,
+            loaded.Role?.Name ?? string.Empty,
+            loaded.HasCustomPermissions,
+            loaded.ResolveEffectivePermissions());
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)

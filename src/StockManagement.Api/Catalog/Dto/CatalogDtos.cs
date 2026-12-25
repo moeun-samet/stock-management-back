@@ -106,6 +106,9 @@ public class CreateProductRequest
 
 public class UpdateProductRequest
 {
+    [MaxLength(50)]
+    public string? Sku { get; set; }
+
     [MaxLength(64)]
     public string? Barcode { get; set; }
 

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Catalog.Dto;
 using StockManagement.Api.Catalog.Service;
 using StockManagement.Api.Common;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 
 namespace StockManagement.Api.Catalog.Controller;
 
@@ -20,7 +22,7 @@ public class CategoriesController : ControllerBase
         => Ok(ApiResponse<IReadOnlyList<CategoryDto>>.Ok(await _service.GetCategoriesAsync(ct)));
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<CategoryDto>>> Create([FromBody] CreateCategoryRequest request, CancellationToken ct)
     {
         var result = await _service.CreateCategoryAsync(request, ct);
@@ -28,12 +30,12 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<CategoryDto>>> Update(Guid id, [FromBody] UpdateCategoryRequest request, CancellationToken ct)
         => Ok(ApiResponse<CategoryDto>.Ok(await _service.UpdateCategoryAsync(id, request, ct), "Category updated successfully"));
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteCategoryAsync(id, ct);
@@ -55,7 +57,7 @@ public class BrandsController : ControllerBase
         => Ok(ApiResponse<IReadOnlyList<BrandDto>>.Ok(await _service.GetBrandsAsync(ct)));
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<BrandDto>>> Create([FromBody] CreateBrandRequest request, CancellationToken ct)
     {
         var result = await _service.CreateBrandAsync(request, ct);
@@ -63,12 +65,12 @@ public class BrandsController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<BrandDto>>> Update(Guid id, [FromBody] UpdateBrandRequest request, CancellationToken ct)
         => Ok(ApiResponse<BrandDto>.Ok(await _service.UpdateBrandAsync(id, request, ct), "Brand updated successfully"));
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteBrandAsync(id, ct);
@@ -90,11 +92,24 @@ public class UnitsController : ControllerBase
         => Ok(ApiResponse<IReadOnlyList<UnitDto>>.Ok(await _service.GetUnitsAsync(ct)));
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<UnitDto>>> Create([FromBody] CreateUnitRequest request, CancellationToken ct)
     {
         var result = await _service.CreateUnitAsync(request, ct);
         return StatusCode(StatusCodes.Status201Created, ApiResponse<UnitDto>.Created(result));
+    }
+
+    [HttpPut("{id:guid}")]
+    [RequirePermission(AppPermissions.ProductsManage)]
+    public async Task<ActionResult<ApiResponse<UnitDto>>> Update(Guid id, [FromBody] CreateUnitRequest request, CancellationToken ct)
+        => Ok(ApiResponse<UnitDto>.Ok(await _service.UpdateUnitAsync(id, request, ct), "Unit updated successfully"));
+
+    [HttpDelete("{id:guid}")]
+    [RequirePermission(AppPermissions.ProductsManage)]
+    public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
+    {
+        await _service.DeleteUnitAsync(id, ct);
+        return Ok(ApiResponse.OkMessage("Unit deleted successfully"));
     }
 }
 
@@ -120,7 +135,7 @@ public class ProductsController : ControllerBase
         => Ok(ApiResponse<ProductDto>.Ok(await _service.GetProductByBarcodeAsync(barcode, ct)));
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<ProductDto>>> Create([FromBody] CreateProductRequest request, CancellationToken ct)
     {
         var result = await _service.CreateProductAsync(request, ct);
@@ -128,23 +143,23 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<ProductDto>>> Update(Guid id, [FromBody] UpdateProductRequest request, CancellationToken ct)
         => Ok(ApiResponse<ProductDto>.Ok(await _service.UpdateProductAsync(id, request, ct), "Product updated successfully"));
 
     [HttpPost("{id:guid}/image")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ApiResponse<ProductDto>>> UploadImage(Guid id, IFormFile file, CancellationToken ct)
         => Ok(ApiResponse<ProductDto>.Ok(await _service.UploadProductImageAsync(id, file, ct), "Product image uploaded successfully"));
 
     [HttpDelete("{id:guid}/image")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse<ProductDto>>> DeleteImage(Guid id, CancellationToken ct)
         => Ok(ApiResponse<ProductDto>.Ok(await _service.DeleteProductImageAsync(id, ct), "Product image removed successfully"));
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.ProductsManage)]
     public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteProductAsync(id, ct);

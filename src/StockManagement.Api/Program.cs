@@ -262,6 +262,19 @@ using (var scope = app.Services.CreateScope())
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "IsDeleted" boolean NOT NULL DEFAULT false
                 );
+
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS "HasCustomPermissions" boolean NOT NULL DEFAULT false;
+
+                CREATE TABLE IF NOT EXISTS user_permissions (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "UserId" uuid NOT NULL REFERENCES users("Id") ON DELETE CASCADE,
+                    "PermissionKey" text NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_user_permissions_UserId_PermissionKey"
+                    ON user_permissions ("UserId", "PermissionKey");
                 """);
         }
         if (seedData)

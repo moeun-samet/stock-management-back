@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Common;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.StockCount.Dto;
 using StockManagement.Api.StockCount.Service;
 
@@ -27,7 +29,7 @@ public class StockCountsController : ControllerBase
         => Ok(ApiResponse<StockCountSessionDto>.Ok(await _service.GetByIdAsync(id, ct)));
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [RequirePermission(AppPermissions.StockCountManage)]
     public async Task<ActionResult<ApiResponse<StockCountSessionDto>>> Create(
         [FromBody] CreateStockCountRequest request,
         CancellationToken ct)
@@ -37,7 +39,7 @@ public class StockCountsController : ControllerBase
     }
 
     [HttpPut("{sessionId:guid}/items/{itemId:guid}")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [RequirePermission(AppPermissions.StockCountManage)]
     public async Task<ActionResult<ApiResponse<StockCountSessionDto>>> UpdateItem(
         Guid sessionId,
         Guid itemId,
@@ -46,12 +48,12 @@ public class StockCountsController : ControllerBase
         => Ok(ApiResponse<StockCountSessionDto>.Ok(await _service.UpdateItemAsync(sessionId, itemId, request, ct), "Count updated"));
 
     [HttpPost("{id:guid}/approve")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.StockCountManage)]
     public async Task<ActionResult<ApiResponse<StockCountSessionDto>>> Approve(Guid id, CancellationToken ct)
         => Ok(ApiResponse<StockCountSessionDto>.Ok(await _service.ApproveAsync(id, GetCurrentUserId(), ct), "Stock count approved and adjustments applied"));
 
     [HttpPost("{id:guid}/cancel")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.StockCountManage)]
     public async Task<ActionResult<ApiResponse<StockCountSessionDto>>> Cancel(Guid id, CancellationToken ct)
         => Ok(ApiResponse<StockCountSessionDto>.Ok(await _service.CancelAsync(id, ct), "Stock count cancelled"));
 

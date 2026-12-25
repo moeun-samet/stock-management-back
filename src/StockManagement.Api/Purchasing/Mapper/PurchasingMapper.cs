@@ -31,6 +31,10 @@ public static class PurchasingMapper
 
     public static void ApplyUpdate(this Supplier entity, UpdateSupplierRequest request)
     {
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            entity.Code = request.Code.Trim().ToUpperInvariant();
+        }
         entity.Name = request.Name.Trim();
         entity.ContactName = request.ContactName?.Trim();
         entity.Phone = request.Phone?.Trim();

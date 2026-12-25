@@ -34,6 +34,7 @@ public class AppDbContext : DbContext
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
 
     // Inventory
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
@@ -145,6 +146,15 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.Token).IsUnique();
             e.HasOne(x => x.User).WithMany(u => u.RefreshTokens).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        modelBuilder.Entity<UserPermission>(e =>
+        {
+            e.ToTable("user_permissions");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UserId, x.PermissionKey }).IsUnique();
+            e.HasOne(x => x.User).WithMany(u => u.UserPermissions).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

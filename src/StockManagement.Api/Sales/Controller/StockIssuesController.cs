@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Common;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Sales.Dto;
 using StockManagement.Api.Sales.Service;
 
@@ -33,7 +35,7 @@ public class StockIssuesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [RequirePermission(AppPermissions.SalesManage)]
     public async Task<ActionResult<ApiResponse<StockIssueOrderDto>>> Create(
         [FromBody] CreateStockIssueRequest request,
         CancellationToken ct)
@@ -43,7 +45,7 @@ public class StockIssuesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/complete")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [RequirePermission(AppPermissions.SalesManage)]
     public async Task<ActionResult<ApiResponse<StockIssueOrderDto>>> Complete(Guid id, CancellationToken ct)
     {
         var result = await _service.CompleteIssueAsync(id, GetCurrentUserId(), ct);
@@ -51,7 +53,7 @@ public class StockIssuesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/void")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.SalesManage)]
     public async Task<ActionResult<ApiResponse<StockIssueOrderDto>>> Void(Guid id, CancellationToken ct)
     {
         var result = await _service.VoidIssueAsync(id, GetCurrentUserId(), ct);

@@ -39,6 +39,9 @@ public class CreateCustomerRequest
 
 public class UpdateCustomerRequest
 {
+    [MaxLength(30)]
+    public string? Code { get; set; }
+
     [Required, MaxLength(150)]
     public string Name { get; set; } = string.Empty;
 

@@ -17,6 +17,8 @@ public interface ICatalogService
 
     Task<IReadOnlyList<UnitDto>> GetUnitsAsync(CancellationToken ct = default);
     Task<UnitDto> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct = default);
+    Task<UnitDto> UpdateUnitAsync(Guid id, CreateUnitRequest request, CancellationToken ct = default);
+    Task DeleteUnitAsync(Guid id, CancellationToken ct = default);
 
     Task<PagedResult<ProductDto>> GetProductsPagedAsync(ProductQuery query, CancellationToken ct = default);
     Task<ProductDto> GetProductByIdAsync(Guid id, CancellationToken ct = default);

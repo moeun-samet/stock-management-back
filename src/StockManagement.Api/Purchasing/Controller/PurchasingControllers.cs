@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Pagination;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Purchasing.Dto;
 using StockManagement.Api.Purchasing.Service;
 
@@ -35,7 +37,7 @@ public class SuppliersController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.PurchasingManage)]
     public async Task<ActionResult<ApiResponse<SupplierDto>>> Create([FromBody] CreateSupplierRequest request, CancellationToken ct)
     {
         var result = await _service.CreateSupplierAsync(request, ct);
@@ -43,7 +45,7 @@ public class SuppliersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.PurchasingManage)]
     public async Task<ActionResult<ApiResponse<SupplierDto>>> Update(Guid id, [FromBody] UpdateSupplierRequest request, CancellationToken ct)
     {
         var result = await _service.UpdateSupplierAsync(id, request, ct);
@@ -51,7 +53,7 @@ public class SuppliersController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin")]
+    [RequirePermission(AppPermissions.PurchasingManage)]
     public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteSupplierAsync(id, ct);
@@ -85,7 +87,7 @@ public class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.PurchasingManage)]
     public async Task<ActionResult<ApiResponse<PurchaseOrderDto>>> Create([FromBody] CreatePurchaseOrderRequest request, CancellationToken ct)
     {
         var result = await _service.CreateOrderAsync(request, GetCurrentUserId(), ct);
@@ -93,7 +95,7 @@ public class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/order")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.PurchasingManage)]
     public async Task<ActionResult<ApiResponse<PurchaseOrderDto>>> MarkOrdered(Guid id, CancellationToken ct)
     {
         var result = await _service.MarkOrderedAsync(id, ct);
@@ -101,7 +103,7 @@ public class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/receive")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.PurchasingManage)]
     public async Task<ActionResult<ApiResponse<PurchaseOrderDto>>> Receive(Guid id, CancellationToken ct)
     {
         var result = await _service.ReceiveOrderAsync(id, GetCurrentUserId(), ct);
@@ -109,7 +111,7 @@ public class PurchaseOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/cancel")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.PurchasingManage)]
     public async Task<ActionResult<ApiResponse<PurchaseOrderDto>>> Cancel(Guid id, CancellationToken ct)
     {
         var result = await _service.CancelOrderAsync(id, ct);

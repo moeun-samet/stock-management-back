@@ -4,6 +4,8 @@ using StockManagement.Api.Branch.Dto;
 using StockManagement.Api.Branch.Service;
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Pagination;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 
 namespace StockManagement.Api.Branch.Controller;
 
@@ -44,7 +46,7 @@ public class BranchesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.BranchesManage)]
     public async Task<ActionResult<ApiResponse<BranchDto>>> Create([FromBody] CreateBranchRequest request, CancellationToken ct)
     {
         var result = await _service.CreateAsync(request, ct);
@@ -52,7 +54,7 @@ public class BranchesController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.BranchesManage)]
     public async Task<ActionResult<ApiResponse<BranchDto>>> Update(Guid id, [FromBody] UpdateBranchRequest request, CancellationToken ct)
     {
         var result = await _service.UpdateAsync(id, request, ct);
@@ -60,7 +62,7 @@ public class BranchesController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin")]
+    [RequirePermission(AppPermissions.BranchesManage)]
     public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteAsync(id, ct);

@@ -30,6 +30,10 @@ public static class CustomerMapper
 
     public static void ApplyUpdate(this CustomerEntity customer, UpdateCustomerRequest request)
     {
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            customer.Code = request.Code.Trim().ToUpperInvariant();
+        }
         customer.Name = request.Name.Trim();
         customer.Phone = request.Phone?.Trim();
         customer.Email = request.Email?.Trim().ToLowerInvariant();

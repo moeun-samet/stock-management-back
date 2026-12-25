@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Common;
+using StockManagement.Api.Common.Security;
+using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Inventory.Dto;
 using StockManagement.Api.Inventory.Service;
 
@@ -36,7 +38,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPut("balances/{id:guid}/reorder-level")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.InventoryManage)]
     public async Task<ActionResult<ApiResponse<StockBalanceDto>>> UpdateReorderLevel(
         Guid id,
         [FromBody] UpdateReorderLevelRequest request,
@@ -56,7 +58,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("movements")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [RequirePermission(AppPermissions.InventoryManage)]
     public async Task<ActionResult<ApiResponse<StockMovementDto>>> RecordMovement(
         [FromBody] RecordStockMovementRequest request,
         CancellationToken ct)
@@ -67,7 +69,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("transfers")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.InventoryManage)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<StockMovementDto>>>> TransferStock(
         [FromBody] TransferStockRequest request,
         CancellationToken ct)

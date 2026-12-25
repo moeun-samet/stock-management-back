@@ -54,4 +54,11 @@ public class NotificationsController : ControllerBase
         await _service.MarkAllAsReadAsync(ct);
         return Ok(ApiResponse.OkMessage("All notifications marked as read"));
     }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
+    {
+        await _service.DeleteAsync(id, ct);
+        return Ok(ApiResponse.OkMessage("Notification deleted"));
+    }
 }

@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Pagination;
+using StockManagement.Api.Common.Security;
 using StockManagement.Api.Customer.Dto;
 using StockManagement.Api.Customer.Service;
+using StockManagement.Api.Iam.Entity;
 
 namespace StockManagement.Api.Customer.Controller;
 
@@ -28,6 +30,7 @@ public class CustomersController : ControllerBase
         => Ok(ApiResponse<CustomerDto>.Ok(await _service.GetByIdAsync(id, ct)));
 
     [HttpPost]
+    [RequirePermission(AppPermissions.SalesManage)]
     public async Task<ActionResult<ApiResponse<CustomerDto>>> Create([FromBody] CreateCustomerRequest request, CancellationToken ct)
     {
         var result = await _service.CreateAsync(request, ct);
@@ -35,11 +38,12 @@ public class CustomersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RequirePermission(AppPermissions.SalesManage)]
     public async Task<ActionResult<ApiResponse<CustomerDto>>> Update(Guid id, [FromBody] UpdateCustomerRequest request, CancellationToken ct)
         => Ok(ApiResponse<CustomerDto>.Ok(await _service.UpdateAsync(id, request, ct), "Customer updated successfully"));
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [RequirePermission(AppPermissions.SalesManage)]
     public async Task<ActionResult<ApiResponse>> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteAsync(id, ct);
