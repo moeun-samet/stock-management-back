@@ -1,0 +1,24 @@
+# .NET build artifacts
+bin/
+obj/
+out/
+*.user
+*.suo
+*.cache
+*.log
+
+# Visual Studio / VS Code / Rider
+.vs/
+.vscode/
+.idea/
+
+# Secrets & local environment config
+appsettings.Development.json
+appsettings.Local.json
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db

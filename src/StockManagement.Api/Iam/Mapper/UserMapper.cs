@@ -1,0 +1,26 @@
+using StockManagement.Api.Iam.Dto;
+using StockManagement.Api.Iam.Entity;
+
+namespace StockManagement.Api.Iam.Mapper;
+
+public static class UserMapper
+{
+    public static UserDto ToDto(this AppUser user) => new(
+        user.Id,
+        user.Username,
+        user.Email,
+        user.FullName,
+        user.Phone,
+        user.AvatarUrl,
+        user.IsActive,
+        user.RoleId,
+        user.Role?.Name ?? string.Empty,
+        user.BranchId,
+        user.Branch?.Name,
+        user.CreatedAt);
+
+    public static RoleDto ToDto(this Role role) => new(
+        role.Id,
+        role.Name,
+        role.Description);
+}
