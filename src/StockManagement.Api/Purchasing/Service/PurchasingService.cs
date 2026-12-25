@@ -1,6 +1,7 @@
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Exceptions;
 using StockManagement.Api.Common.Pagination;
+using StockManagement.Api.Config;
 using StockManagement.Api.Inventory.Dto;
 using StockManagement.Api.Inventory.Entity;
 using StockManagement.Api.Inventory.Service;
@@ -15,11 +16,13 @@ public class PurchasingService : IPurchasingService
 {
     private readonly IPurchasingRepository _repository;
     private readonly IInventoryService _inventoryService;
+    private readonly AppDbContext _db;
 
-    public PurchasingService(IPurchasingRepository repository, IInventoryService inventoryService)
+    public PurchasingService(IPurchasingRepository repository, IInventoryService inventoryService, AppDbContext db)
     {
         _repository = repository;
         _inventoryService = inventoryService;
+        _db = db;
     }
 
     public async Task<PagedResult<SupplierDto>> GetSuppliersPagedAsync(PaginationQuery query, bool? isActive, CancellationToken ct = default)
@@ -159,25 +162,36 @@ public class PurchasingService : IPurchasingService
         if (order.Status == PurchaseOrderStatus.Cancelled)
             throw new BadRequestException("Cannot receive a cancelled purchase order.");
 
-        foreach (var item in order.Items)
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        try
         {
-            await _inventoryService.RecordMovementAsync(new RecordStockMovementRequest
+            foreach (var item in order.Items)
             {
-                BranchId = order.BranchId,
-                ProductId = item.ProductId,
-                MovementType = StockMovementType.In,
-                Quantity = item.Quantity,
-                UnitCost = item.UnitCost,
-                ReferenceNo = order.OrderNumber,
-                Notes = $"Received from purchase order {order.OrderNumber}"
-            }, userId, ct);
-        }
+                await _inventoryService.RecordMovementAsync(new RecordStockMovementRequest
+                {
+                    BranchId = order.BranchId,
+                    ProductId = item.ProductId,
+                    MovementType = StockMovementType.In,
+                    Quantity = item.Quantity,
+                    UnitCost = item.UnitCost,
+                    ReferenceNo = order.OrderNumber,
+                    Notes = $"Received from purchase order {order.OrderNumber}"
+                }, userId, ct);
+            }
 
-        order.Status = PurchaseOrderStatus.Received;
-        order.ReceivedDate = DateTime.UtcNow;
-        order.UpdatedAt = DateTime.UtcNow;
-        await _repository.SaveChangesAsync(ct);
-        return order.ToDto();
+            order.Status = PurchaseOrderStatus.Received;
+            order.ReceivedDate = DateTime.UtcNow;
+            order.UpdatedAt = DateTime.UtcNow;
+            await _repository.SaveChangesAsync(ct);
+
+            await tx.CommitAsync(ct);
+            return order.ToDto();
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<PurchaseOrderDto> CancelOrderAsync(Guid id, CancellationToken ct = default)

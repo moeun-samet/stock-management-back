@@ -5,6 +5,8 @@ using StockManagement.Api.Iam.Entity;
 using StockManagement.Api.Inventory.Entity;
 using StockManagement.Api.Notifications.Entity;
 using StockManagement.Api.Purchasing.Entity;
+using StockManagement.Api.Sales.Entity;
+using StockManagement.Api.StockCount.Entity;
 using BranchEntity = StockManagement.Api.Branch.Entity.Branch;
 using CustomerEntity = StockManagement.Api.Customer.Entity.Customer;
 
@@ -48,6 +50,14 @@ public class AppDbContext : DbContext
     // Month-End Closing
     public DbSet<InventoryPeriod> InventoryPeriods => Set<InventoryPeriod>();
     public DbSet<MonthlyStockSnapshot> MonthlyStockSnapshots => Set<MonthlyStockSnapshot>();
+
+    // Sales / Stock Issue Out
+    public DbSet<StockIssueOrder> StockIssueOrders => Set<StockIssueOrder>();
+    public DbSet<StockIssueItem> StockIssueItems => Set<StockIssueItem>();
+
+    // Physical Stock Count
+    public DbSet<StockCountSession> StockCountSessions => Set<StockCountSession>();
+    public DbSet<StockCountItem> StockCountItems => Set<StockCountItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -234,6 +244,56 @@ public class AppDbContext : DbContext
             e.Property(x => x.ClosingValue).HasPrecision(18, 2);
             e.HasOne(x => x.InventoryPeriod).WithMany(p => p.Snapshots).HasForeignKey(x => x.InventoryPeriodId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        // Sales / Stock Issue Out
+        modelBuilder.Entity<StockIssueOrder>(e =>
+        {
+            e.ToTable("stock_issue_orders");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.IssueNumber).IsUnique();
+            e.Property(x => x.TotalAmount).HasPrecision(18, 2);
+            e.Property(x => x.TotalCost).HasPrecision(18, 2);
+            e.Property(x => x.GrossProfit).HasPrecision(18, 2);
+            e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        modelBuilder.Entity<StockIssueItem>(e =>
+        {
+            e.ToTable("stock_issue_items");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Quantity).HasPrecision(18, 4);
+            e.Property(x => x.UnitCost).HasPrecision(18, 2);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.LineTotal).HasPrecision(18, 2);
+            e.Property(x => x.LineProfit).HasPrecision(18, 2);
+            e.HasOne(x => x.StockIssueOrder).WithMany(o => o.Items).HasForeignKey(x => x.StockIssueOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        // Physical Stock Count
+        modelBuilder.Entity<StockCountSession>(e =>
+        {
+            e.ToTable("stock_count_sessions");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CountNumber).IsUnique();
+            e.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        modelBuilder.Entity<StockCountItem>(e =>
+        {
+            e.ToTable("stock_count_items");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.SystemQty).HasPrecision(18, 4);
+            e.Property(x => x.CountedQty).HasPrecision(18, 4);
+            e.Property(x => x.VarianceQty).HasPrecision(18, 4);
+            e.HasOne(x => x.StockCountSession).WithMany(s => s.Items).HasForeignKey(x => x.StockCountSessionId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => !x.IsDeleted);
         });

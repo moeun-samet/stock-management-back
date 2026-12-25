@@ -24,6 +24,9 @@ using StockManagement.Api.Notifications.Service;
 using StockManagement.Api.Purchasing.Repository;
 using StockManagement.Api.Purchasing.Service;
 using StockManagement.Api.Reports.Service;
+using StockManagement.Api.Sales.Repository;
+using StockManagement.Api.Sales.Service;
+using StockManagement.Api.StockCount.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -112,6 +115,11 @@ builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IPurchasingRepository, PurchasingRepository>();
 builder.Services.AddScoped<IPurchasingService, PurchasingService>();
 
+builder.Services.AddScoped<ISalesRepository, SalesRepository>();
+builder.Services.AddScoped<ISalesService, SalesService>();
+
+builder.Services.AddScoped<IStockCountService, StockCountService>();
+
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 
@@ -189,6 +197,71 @@ using (var scope = app.Services.CreateScope())
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_monthly_stock_snapshots_InventoryPeriodId_ProductId"
                     ON monthly_stock_snapshots ("InventoryPeriodId", "ProductId");
+
+                CREATE TABLE IF NOT EXISTS stock_issue_orders (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "IssueNumber" text NOT NULL,
+                    "CustomerId" uuid NULL REFERENCES customers("Id") ON DELETE SET NULL,
+                    "BranchId" uuid NOT NULL REFERENCES branches("Id") ON DELETE RESTRICT,
+                    "Status" integer NOT NULL,
+                    "IssueDate" timestamp with time zone NOT NULL,
+                    "CompletedAt" timestamp with time zone NULL,
+                    "VoidedAt" timestamp with time zone NULL,
+                    "TotalAmount" numeric(18,2) NOT NULL DEFAULT 0,
+                    "TotalCost" numeric(18,2) NOT NULL DEFAULT 0,
+                    "GrossProfit" numeric(18,2) NOT NULL DEFAULT 0,
+                    "Notes" text NULL,
+                    "CreatedByUserId" uuid NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_stock_issue_orders_IssueNumber"
+                    ON stock_issue_orders ("IssueNumber");
+
+                CREATE TABLE IF NOT EXISTS stock_issue_items (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "StockIssueOrderId" uuid NOT NULL REFERENCES stock_issue_orders("Id") ON DELETE CASCADE,
+                    "ProductId" uuid NOT NULL REFERENCES products("Id") ON DELETE RESTRICT,
+                    "Quantity" numeric(18,4) NOT NULL DEFAULT 0,
+                    "UnitCost" numeric(18,2) NOT NULL DEFAULT 0,
+                    "UnitPrice" numeric(18,2) NOT NULL DEFAULT 0,
+                    "LineTotal" numeric(18,2) NOT NULL DEFAULT 0,
+                    "LineProfit" numeric(18,2) NOT NULL DEFAULT 0,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+
+                CREATE TABLE IF NOT EXISTS stock_count_sessions (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "CountNumber" text NOT NULL,
+                    "BranchId" uuid NOT NULL REFERENCES branches("Id") ON DELETE RESTRICT,
+                    "Status" integer NOT NULL,
+                    "CountDate" timestamp with time zone NOT NULL,
+                    "ApprovedAt" timestamp with time zone NULL,
+                    "CreatedByUserId" uuid NULL,
+                    "ApprovedByUserId" uuid NULL,
+                    "Notes" text NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_stock_count_sessions_CountNumber"
+                    ON stock_count_sessions ("CountNumber");
+
+                CREATE TABLE IF NOT EXISTS stock_count_items (
+                    "Id" uuid NOT NULL PRIMARY KEY,
+                    "StockCountSessionId" uuid NOT NULL REFERENCES stock_count_sessions("Id") ON DELETE CASCADE,
+                    "ProductId" uuid NOT NULL REFERENCES products("Id") ON DELETE RESTRICT,
+                    "SystemQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "CountedQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "VarianceQty" numeric(18,4) NOT NULL DEFAULT 0,
+                    "Notes" text NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "IsDeleted" boolean NOT NULL DEFAULT false
+                );
                 """);
         }
         if (seedData)

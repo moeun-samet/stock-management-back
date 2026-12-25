@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using StockManagement.Api.Closing.Service;
 using StockManagement.Api.Common;
 using StockManagement.Api.Common.Exceptions;
+using StockManagement.Api.Config;
 using StockManagement.Api.Inventory.Dto;
 using StockManagement.Api.Inventory.Entity;
 using StockManagement.Api.Inventory.Mapper;
@@ -14,15 +16,18 @@ public class InventoryService : IInventoryService
     private readonly IInventoryRepository _repository;
     private readonly INotificationService _notifications;
     private readonly IClosingService _closingService;
+    private readonly AppDbContext _db;
 
     public InventoryService(
         IInventoryRepository repository,
         INotificationService notifications,
-        IClosingService closingService)
+        IClosingService closingService,
+        AppDbContext db)
     {
         _repository = repository;
         _notifications = notifications;
         _closingService = closingService;
+        _db = db;
     }
 
     public async Task<PagedResult<StockBalanceDto>> GetBalancesPagedAsync(StockBalanceQuery query, CancellationToken ct = default)
@@ -56,8 +61,30 @@ public class InventoryService : IInventoryService
     public async Task<PagedResult<StockMovementDto>> GetMovementsPagedAsync(StockMovementQuery query, CancellationToken ct = default)
     {
         var result = await _repository.GetMovementsPagedAsync(query, ct);
+        var userIds = result.Items
+            .Where(x => x.CreatedByUserId.HasValue)
+            .Select(x => x.CreatedByUserId!.Value)
+            .Distinct()
+            .ToList();
+
+        var userNames = userIds.Count > 0
+            ? await _db.Users.AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.FullName, ct)
+            : new Dictionary<Guid, string>();
+
+        var dtos = result.Items.Select(x =>
+        {
+            var dto = x.ToDto();
+            if (x.CreatedByUserId.HasValue && userNames.TryGetValue(x.CreatedByUserId.Value, out var name))
+            {
+                dto.CreatedByName = name;
+            }
+            return dto;
+        }).ToList();
+
         return PagedResult<StockMovementDto>.Create(
-            result.Items.Select(x => x.ToDto()).ToList(),
+            dtos,
             result.Page,
             result.PageSize,
             result.TotalCount);
@@ -167,73 +194,83 @@ public class InventoryService : IInventoryService
         if (fromBalance.QuantityOnHand < request.Quantity)
             throw new BadRequestException($"Insufficient stock in source branch. Available: {fromBalance.QuantityOnHand}.");
 
-        var toBalance = await _repository.GetBalanceAsync(request.ToBranchId, request.ProductId, ct);
-        if (toBalance is null)
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        try
         {
-            toBalance = new StockBalance
+            var toBalance = await _repository.GetBalanceAsync(request.ToBranchId, request.ProductId, ct);
+            if (toBalance is null)
+            {
+                toBalance = new StockBalance
+                {
+                    BranchId = request.ToBranchId,
+                    ProductId = request.ProductId,
+                    QuantityOnHand = 0,
+                    ReorderLevel = 10
+                };
+                await _repository.AddBalanceAsync(toBalance, ct);
+            }
+
+            var fromBefore = fromBalance.QuantityOnHand;
+            var fromAfter = fromBefore - request.Quantity;
+            fromBalance.QuantityOnHand = fromAfter;
+            fromBalance.UpdatedAt = DateTime.UtcNow;
+
+            var toBefore = toBalance.QuantityOnHand;
+            var toAfter = toBefore + request.Quantity;
+            toBalance.QuantityOnHand = toAfter;
+            toBalance.UpdatedAt = DateTime.UtcNow;
+
+            var refNo = string.IsNullOrWhiteSpace(request.ReferenceNo)
+                ? $"TRF-{DateTime.UtcNow:yyyyMMddHHmmss}"
+                : request.ReferenceNo.Trim();
+
+            var outMovement = new StockMovement
+            {
+                BranchId = request.FromBranchId,
+                ProductId = request.ProductId,
+                MovementType = StockMovementType.TransferOut,
+                Quantity = request.Quantity,
+                QuantityBefore = fromBefore,
+                QuantityAfter = fromAfter,
+                ReferenceNo = refNo,
+                Notes = request.Notes?.Trim(),
+                CreatedByUserId = userId
+            };
+
+            var inMovement = new StockMovement
             {
                 BranchId = request.ToBranchId,
                 ProductId = request.ProductId,
-                QuantityOnHand = 0,
-                ReorderLevel = 10
+                MovementType = StockMovementType.TransferIn,
+                Quantity = request.Quantity,
+                QuantityBefore = toBefore,
+                QuantityAfter = toAfter,
+                ReferenceNo = refNo,
+                Notes = request.Notes?.Trim(),
+                CreatedByUserId = userId
             };
-            await _repository.AddBalanceAsync(toBalance, ct);
+
+            await _repository.AddMovementAsync(outMovement, ct);
+            await _repository.AddMovementAsync(inMovement, ct);
+            await _repository.SaveChangesAsync(ct);
+
+            if (fromBalance.QuantityOnHand <= fromBalance.ReorderLevel)
+            {
+                await _notifications.CreateLowStockAlertAsync(
+                    fromBalance.BranchId,
+                    fromBalance.ProductId,
+                    fromBalance.QuantityOnHand,
+                    fromBalance.ReorderLevel,
+                    ct);
+            }
+
+            await tx.CommitAsync(ct);
+            return new[] { outMovement.ToDto(), inMovement.ToDto() };
         }
-
-        var fromBefore = fromBalance.QuantityOnHand;
-        var fromAfter = fromBefore - request.Quantity;
-        fromBalance.QuantityOnHand = fromAfter;
-        fromBalance.UpdatedAt = DateTime.UtcNow;
-
-        var toBefore = toBalance.QuantityOnHand;
-        var toAfter = toBefore + request.Quantity;
-        toBalance.QuantityOnHand = toAfter;
-        toBalance.UpdatedAt = DateTime.UtcNow;
-
-        var refNo = string.IsNullOrWhiteSpace(request.ReferenceNo)
-            ? $"TRF-{DateTime.UtcNow:yyyyMMddHHmmss}"
-            : request.ReferenceNo.Trim();
-
-        var outMovement = new StockMovement
+        catch
         {
-            BranchId = request.FromBranchId,
-            ProductId = request.ProductId,
-            MovementType = StockMovementType.TransferOut,
-            Quantity = request.Quantity,
-            QuantityBefore = fromBefore,
-            QuantityAfter = fromAfter,
-            ReferenceNo = refNo,
-            Notes = request.Notes?.Trim(),
-            CreatedByUserId = userId
-        };
-
-        var inMovement = new StockMovement
-        {
-            BranchId = request.ToBranchId,
-            ProductId = request.ProductId,
-            MovementType = StockMovementType.TransferIn,
-            Quantity = request.Quantity,
-            QuantityBefore = toBefore,
-            QuantityAfter = toAfter,
-            ReferenceNo = refNo,
-            Notes = request.Notes?.Trim(),
-            CreatedByUserId = userId
-        };
-
-        await _repository.AddMovementAsync(outMovement, ct);
-        await _repository.AddMovementAsync(inMovement, ct);
-        await _repository.SaveChangesAsync(ct);
-
-        if (fromBalance.QuantityOnHand <= fromBalance.ReorderLevel)
-        {
-            await _notifications.CreateLowStockAlertAsync(
-                fromBalance.BranchId,
-                fromBalance.ProductId,
-                fromBalance.QuantityOnHand,
-                fromBalance.ReorderLevel,
-                ct);
+            await tx.RollbackAsync(ct);
+            throw;
         }
-
-        return new[] { outMovement.ToDto(), inMovement.ToDto() };
     }
 }

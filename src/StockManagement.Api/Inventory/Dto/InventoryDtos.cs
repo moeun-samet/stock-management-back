@@ -34,6 +34,7 @@ public class StockMovementDto
     public string? ReferenceNo { get; set; }
     public string? Notes { get; set; }
     public Guid? CreatedByUserId { get; set; }
+    public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
